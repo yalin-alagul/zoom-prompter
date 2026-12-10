@@ -9,6 +9,7 @@ final class SettingsStore: ObservableObject {
         static let provider = "provider"
         static let autoSuggest = "autoSuggest"
         static let onDevice = "onDevice"
+        static let context = "context"
         static let apiKey = "llmApiKey"
     }
 
@@ -32,6 +33,10 @@ final class SettingsStore: ObservableObject {
         didSet { UserDefaults.standard.set(onDevice, forKey: Keys.onDevice) }
     }
 
+    @Published var context: String {
+        didSet { UserDefaults.standard.set(context, forKey: Keys.context) }
+    }
+
     @Published var apiKey: String {
         didSet {
             if apiKey.isEmpty {
@@ -49,6 +54,7 @@ final class SettingsStore: ObservableObject {
         provider = defaults.string(forKey: Keys.provider) ?? "openai"
         autoSuggest = defaults.object(forKey: Keys.autoSuggest) as? Bool ?? true
         onDevice = defaults.object(forKey: Keys.onDevice) as? Bool ?? true
+        context = defaults.string(forKey: Keys.context) ?? ""
         apiKey = Keychain.get(Keys.apiKey) ?? ""
     }
 

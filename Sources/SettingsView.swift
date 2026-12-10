@@ -1,40 +1,49 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @ObservedObject var model: AppModel
+    @ObservedObject var settings: SettingsStore
 
     var body: some View {
         Form {
+            Section("Interview context") {
+                TextEditor(text: $settings.context)
+                    .font(.system(size: 13))
+                    .frame(height: 70)
+                Text("Paste the role, job description, or candidate background. It's sent to the LLM with each suggestion request so follow-ups stay on target. Leave empty to skip.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("Follow-up suggestions (optional)") {
-                Picker("Provider", selection: $model.settings.provider) {
+                Picker("Provider", selection: $settings.provider) {
                     Text("Anthropic (Claude)").tag("anthropic")
                     Text("OpenAI-compatible").tag("openai")
                 }
-                .onChange(of: model.settings.provider) { _, newValue in
+                .onChange(of: settings.provider) { _, newValue in
                     applyProviderDefaults(newValue)
                 }
 
-                TextField("API key", text: $model.settings.apiKey)
+                TextField("API key", text: $settings.apiKey)
                     .textContentType(.password)
-                TextField("Base URL", text: $model.settings.baseURL)
+                TextField("Base URL", text: $settings.baseURL)
                     .textContentType(.URL)
-                TextField("Model", text: $model.settings.model)
+                TextField("Model", text: $settings.model)
                 Text(helpText)
                     .font(.caption)
                     .foregroundColor(.secondary)
-                Toggle("Suggest follow-ups automatically", isOn: $model.settings.autoSuggest)
+                Toggle("Suggest follow-ups automatically", isOn: $settings.autoSuggest)
             }
 
             Section("Transcription") {
-                Toggle("On-device recognition (private, no cloud)", isOn: $model.settings.onDevice)
+                Toggle("On-device recognition (private, no cloud)", isOn: $settings.onDevice)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 360)
+        .frame(width: 460, height: 520)
     }
 
     private var helpText: String {
-        switch model.settings.provider {
+        switch settings.provider {
         case "anthropic":
             return "Uses Claude via Anthropic's API. Paste your API key (sk-ant-…) from console.anthropic.com."
         default:
@@ -44,18 +53,18 @@ struct SettingsView: View {
 
     private func applyProviderDefaults(_ provider: String) {
         if provider == "anthropic" {
-            if model.settings.baseURL == "https://api.openai.com/v1" {
-                model.settings.baseURL = "https://api.anthropic.com"
+            if settings.baseURL == "https://api.openai.com/v1" {
+                settings.baseURL = "https://api.anthropic.com"
             }
-            if model.settings.model == "gpt-4o-mini" {
-                model.settings.model = "claude-sonnet-4-5"
+            if settings.model == "gpt-4o-mini" {
+                settings.model = "claude-sonnet-4-5"
             }
         } else {
-            if model.settings.baseURL == "https://api.anthropic.com" {
-                model.settings.baseURL = "https://api.openai.com/v1"
+            if settings.baseURL == "https://api.anthropic.com" {
+                settings.baseURL = "https://api.openai.com/v1"
             }
-            if model.settings.model == "claude-sonnet-4-5" {
-                model.settings.model = "gpt-4o-mini"
+            if settings.model == "claude-sonnet-4-5" {
+                settings.model = "gpt-4o-mini"
             }
         }
     }

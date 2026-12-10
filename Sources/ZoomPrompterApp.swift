@@ -14,7 +14,7 @@ struct ZoomPrompterApp: App {
         .menuBarExtraStyle(.menu)
 
         Settings {
-            SettingsView(model: appModel)
+            SettingsView(settings: appModel.settings)
         }
     }
 }

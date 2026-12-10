@@ -53,15 +53,16 @@ struct LLMClient {
     Do not add any other commentary, preamble, or explanation.
     """
 
-    /// Returns a list of follow-up suggestions for the given transcript.
-    func suggestFollowUps(for transcript: String) async throws -> [String] {
+    /// Returns a list of follow-up suggestions for the given transcript,
+    /// grounded in the optional interview context.
+    func suggestFollowUps(for transcript: String, context: String) async throws -> [String] {
         if provider == "anthropic" {
-            return try await suggestAnthropic(for: transcript)
+            return try await suggestAnthropic(for: transcript, context: context)
         }
-        return try await suggestOpenAI(for: transcript)
+        return try await suggestOpenAI(for: transcript, context: context)
     }
 
-    private func suggestOpenAI(for transcript: String) async throws -> [String] {
+    private func suggestOpenAI(for transcript: String, context: String) async throws -> [String] {
         let endpoint = openAIEndpoint()
         guard let url = URL(string: endpoint) else {
             throw LLMError.invalidURL(endpoint)
@@ -71,7 +72,7 @@ struct LLMClient {
             model: model,
             messages: [
                 Message(role: "system", content: Self.systemPrompt),
-                Message(role: "user", content: "Transcript:\n" + String(transcript.suffix(6000))),
+                Message(role: "user", content: userContent(transcript: transcript, context: context)),
             ],
             temperature: 0.4
         )
@@ -95,7 +96,7 @@ struct LLMClient {
         return Self.parseLines(content)
     }
 
-    private func suggestAnthropic(for transcript: String) async throws -> [String] {
+    private func suggestAnthropic(for transcript: String, context: String) async throws -> [String] {
         let endpoint = anthropicEndpoint()
         guard let url = URL(string: endpoint) else {
             throw LLMError.invalidURL(endpoint)
@@ -106,7 +107,7 @@ struct LLMClient {
             max_tokens: 400,
             system: Self.systemPrompt,
             messages: [
-                Message(role: "user", content: "Transcript:\n" + String(transcript.suffix(6000))),
+                Message(role: "user", content: userContent(transcript: transcript, context: context)),
             ]
         )
 
@@ -126,6 +127,13 @@ struct LLMClient {
             return []
         }
         return Self.parseLines(text)
+    }
+
+    private func userContent(transcript: String, context: String) -> String {
+        let transcriptText = "Transcript:\n" + String(transcript.suffix(6000))
+        let contextText = context.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !contextText.isEmpty else { return transcriptText }
+        return "Interview context:\n" + contextText + "\n\n" + transcriptText
     }
 
     private func openAIEndpoint() -> String {

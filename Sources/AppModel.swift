@@ -146,7 +146,7 @@ final class AppModel: ObservableObject {
                                apiKey: settings.apiKey, provider: settings.provider)
         Task {
             do {
-                let result = try await client.suggestFollowUps(for: text)
+                let result = try await client.suggestFollowUps(for: text, context: settings.context)
                 self.suggestions = result
                 self.status = "Suggestions updated"
             } catch {
