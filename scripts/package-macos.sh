@@ -18,7 +18,13 @@ xcodebuild -project ZoomPrompter.xcodeproj -scheme ZoomPrompter \
 
 version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
 binary="$app/Contents/MacOS/ZoomPrompter"
-lipo -verify_arch arm64 x86_64 "$binary"
+architectures="$(lipo -archs "$binary")"
+for architecture in arm64 x86_64; do
+    if [[ " $architectures " != *" $architecture "* ]]; then
+        printf 'Missing architecture: %s\n' "$architecture" >&2
+        exit 1
+    fi
+done
 codesign --verify --deep --strict "$app"
 
 mkdir -p "$release_dir"
