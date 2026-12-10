@@ -5,6 +5,8 @@ import Combine
 /// and exposes state to the SwiftUI views.
 @MainActor
 final class AppModel: ObservableObject {
+    static let shared = AppModel()
+
     @Published var isCapturing = false
     @Published var transcript = ""
     @Published var partial = ""

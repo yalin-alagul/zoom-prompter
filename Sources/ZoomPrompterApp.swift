@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct ZoomPrompterApp: App {
-    @StateObject private var appModel = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var appModel = AppModel.shared
 
     var body: some Scene {
         MenuBarExtra {
@@ -15,6 +16,14 @@ struct ZoomPrompterApp: App {
         Settings {
             SettingsView(model: appModel)
         }
+    }
+}
+
+/// Shows the prompter panel as soon as the app launches, so a menu-bar-only
+/// app doesn't feel like it "did nothing".
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AppModel.shared.showPanel()
     }
 }
 
