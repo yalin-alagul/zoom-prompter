@@ -1,0 +1,39 @@
+name: ZoomPrompter
+options:
+  bundleIdPrefix: com.yalinalagul
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  ZoomPrompter:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yalinalagul.zoomprompter
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleName: Zoom Prompter
+        CFBundleDisplayName: Zoom Prompter
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "14.0"
+        LSApplicationCategoryType: public.app-category.productivity
+        LSUIElement: true
+        NSHighResolutionCapable: true
+        NSSpeechRecognitionUsageDescription: "Zoom Prompter transcribes your Zoom calls on-device so you can take notes and see suggested follow-up questions."
+        NSMicrophoneUsageDescription: "Zoom Prompter can optionally include your own microphone in the transcript."
