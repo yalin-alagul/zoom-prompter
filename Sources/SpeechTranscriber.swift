@@ -1,29 +1,31 @@
 import Foundation
+import os
 import Speech
 import CoreMedia
 
-/// Wraps SFSpeechRecognizer to turn live audio sample buffers into text.
-final class SpeechTranscriber {
+@MainActor
+protocol LiveTranscribing: AnyObject {
+    var onPartial: ((String) -> Void)? { get set }
+    var onFinal: ((String) -> Void)? { get set }
+    var onError: ((String) -> Void)? { get set }
+    nonisolated func append(_ sampleBuffer: CMSampleBuffer)
+    func reset()
+    func stop()
+}
+
+/// Recognition runs on the main thread. The audio callback only accesses the
+/// current request while holding the lock.
+@MainActor
+final class SpeechTranscriber: LiveTranscribing {
     private var recognizer: SFSpeechRecognizer?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    private var generation = 0
+    private var onDevice = true
+    private let request = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(uncheckedState: nil)
 
-    /// Called on the main thread with the latest partial utterance text.
     var onPartial: ((String) -> Void)?
-    /// Called on the main thread with a finalized utterance.
     var onFinal: ((String) -> Void)?
-    /// Called on the main thread with a non-fatal error description.
     var onError: ((String) -> Void)?
-
-    /// The preferred audio format for this recognizer (used to configure capture).
-    var nativeSampleRate: Int {
-        guard let rate = request?.nativeAudioFormat.sampleRate else { return 16_000 }
-        return Int(rate.rounded())
-    }
-
-    var nativeChannelCount: Int {
-        Int(request?.nativeAudioFormat.channelCount ?? 1)
-    }
 
     func requestAuthorization() async -> Bool {
         await withCheckedContinuation { continuation in
@@ -33,50 +35,78 @@ final class SpeechTranscriber {
         }
     }
 
-    func start(localeIdentifier: String = "en-US", onDevice: Bool = true) {
-        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier))
-            ?? SFSpeechRecognizer()
-        guard let recognizer, recognizer.isAvailable else {
-            onError?("Speech recognition is not available on this Mac.")
-            return
+    func start(localeIdentifier: String, onDevice: Bool) throws {
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier)),
+              recognizer.isAvailable else {
+            throw RecognitionError.unavailable
         }
-
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        request.addsPunctuation = true
-        request.requiresOnDeviceRecognition = onDevice && recognizer.supportsOnDeviceRecognition
-
+        guard !onDevice || recognizer.supportsOnDeviceRecognition else {
+            throw RecognitionError.onDeviceUnavailable
+        }
         self.recognizer = recognizer
-        self.request = request
-
-        task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            if let error {
-                DispatchQueue.main.async {
-                    self?.onError?(error.localizedDescription)
-                }
-                return
-            }
-            guard let result else { return }
-            let text = result.bestTranscription.formattedString
-            if result.isFinal {
-                let final = text
-                DispatchQueue.main.async { self?.onFinal?(final) }
-            } else {
-                let partial = text
-                DispatchQueue.main.async { self?.onPartial?(partial) }
-            }
-        }
+        self.onDevice = onDevice
+        reset()
     }
 
-    func append(_ sampleBuffer: CMSampleBuffer) {
-        request?.appendAudioSampleBuffer(sampleBuffer)
+    func reset() {
+        guard let recognizer else { return }
+        stopTask()
+        let currentGeneration = generation
+        let nextRequest = SFSpeechAudioBufferRecognitionRequest()
+        nextRequest.shouldReportPartialResults = true
+        nextRequest.addsPunctuation = true
+        nextRequest.requiresOnDeviceRecognition = onDevice
+
+        task = recognizer.recognitionTask(with: nextRequest) { [weak self] result, error in
+            let text = result?.bestTranscription.formattedString
+            let isFinal = result?.isFinal == true
+            let failure = error?.localizedDescription
+            DispatchQueue.main.async {
+                guard let self, self.generation == currentGeneration else { return }
+                if isFinal, let text {
+                    self.onFinal?(text)
+                    self.reset()
+                } else {
+                    if let text { self.onPartial?(text) }
+                    if let failure { self.onError?(failure) }
+                }
+            }
+        }
+        request.withLockUnchecked { $0 = nextRequest }
+    }
+
+    nonisolated func append(_ sampleBuffer: CMSampleBuffer) {
+        request.withLockUnchecked { $0?.appendAudioSampleBuffer(sampleBuffer) }
     }
 
     func stop() {
-        request?.endAudio()
+        stopTask()
+        recognizer = nil
+    }
+
+    private func stopTask() {
+        generation += 1
+        let oldRequest = request.withLockUnchecked { request in
+            let oldRequest = request
+            request = nil
+            return oldRequest
+        }
+        oldRequest?.endAudio()
         task?.cancel()
         task = nil
-        request = nil
-        recognizer = nil
+    }
+
+    private enum RecognitionError: LocalizedError {
+        case unavailable
+        case onDeviceUnavailable
+
+        var errorDescription: String? {
+            switch self {
+            case .unavailable:
+                return "English speech recognition is currently unavailable."
+            case .onDeviceUnavailable:
+                return "On-device English recognition is unavailable. Check Speech settings or choose cloud recognition in Zoom Prompter."
+            }
+        }
     }
 }

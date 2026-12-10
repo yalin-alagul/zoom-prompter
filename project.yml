@@ -35,5 +35,5 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         LSUIElement: true
         NSHighResolutionCapable: true
-        NSSpeechRecognitionUsageDescription: "Zoom Prompter transcribes your Zoom calls on-device so you can take notes and see suggested follow-up questions."
+        NSSpeechRecognitionUsageDescription: "Zoom Prompter uses speech recognition to transcribe system audio for your interview notes."
         NSMicrophoneUsageDescription: "Zoom Prompter can optionally include your own microphone in the transcript."

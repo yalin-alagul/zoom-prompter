@@ -14,8 +14,8 @@ final class PrompterPanelController {
     func show() {
         if panel == nil {
             let panel = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 480, height: 440),
-                styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow, .fullSizeContentView],
+                contentRect: NSRect(x: 0, y: 0, width: 480, height: 490),
+                styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .utilityWindow, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
             )
@@ -32,13 +32,12 @@ final class PrompterPanelController {
             panel.standardWindowButton(.zoomButton)?.isHidden = true
             panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
             panel.contentView = NSHostingView(rootView: PrompterPanelView(model: model))
+            panel.contentMinSize = NSSize(width: 440, height: 460)
+            panel.center()
+            panel.setFrameAutosaveName("PrompterPanel")
             self.panel = panel
         }
         panel?.makeKeyAndOrderFront(nil)
         panel?.orderFrontRegardless()
-    }
-
-    func hide() {
-        panel?.orderOut(nil)
     }
 }

@@ -31,6 +31,6 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Zoom Prompter can optionally include your own microphone in the transcript.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Zoom Prompter transcribes your Zoom calls on-device so you can take notes and see suggested follow-up questions.</string>
+	<string>Zoom Prompter uses speech recognition to transcribe system audio for your interview notes.</string>
 </dict>
 </plist>

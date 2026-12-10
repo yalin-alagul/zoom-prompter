@@ -14,7 +14,7 @@ struct ZoomPrompterApp: App {
         .menuBarExtraStyle(.menu)
 
         Settings {
-            SettingsView(settings: appModel.settings)
+            SettingsView(settings: appModel.settings, referenceLibrary: appModel.referenceLibrary)
         }
     }
 }
@@ -34,6 +34,7 @@ struct MenuContent: View {
         Button(model.isCapturing ? "Stop listening" : "Start listening") {
             model.toggle()
         }
+        .disabled(model.isChangingCapture)
         Button("Show prompter") {
             model.showPanel()
         }
