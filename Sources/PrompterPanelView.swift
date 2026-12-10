@@ -4,6 +4,14 @@ import SwiftUI
 struct PrompterPanelView: View {
     @ObservedObject var model: AppModel
 
+    private var statusColor: Color {
+        let s = model.status
+        if s.hasPrefix("Suggest error") || s.hasPrefix("Add an API key") || s.hasPrefix("No transcript") {
+            return .orange
+        }
+        return .secondary
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
@@ -53,7 +61,8 @@ struct PrompterPanelView: View {
             Spacer()
             Text(model.status)
                 .font(.caption)
-                .foregroundColor(.secondary)
+                .foregroundColor(statusColor)
+                .lineLimit(2)
             Button {
                 model.clearTranscript()
             } label: {
@@ -106,7 +115,7 @@ struct PrompterPanelView: View {
                     Label("Suggest", systemImage: "sparkles")
                 }
             }
-            .disabled(model.isSuggesting || !model.settings.hasLLM)
+            .disabled(model.isSuggesting)
 
             Spacer()
 

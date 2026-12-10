@@ -20,6 +20,18 @@ final class AppModel: ObservableObject {
     private var transcriber: SpeechTranscriber?
     private var panelController: PrompterPanelController?
     private var suggestWorkItem: DispatchWorkItem?
+    private var settingsCancellable: AnyCancellable?
+
+    init() {
+        // Forward settings changes (e.g. API key / provider) so every view that
+        // observes AppModel re-renders — otherwise the Suggest button stays
+        // disabled after a key is entered.
+        settingsCancellable = settings.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+    }
 
     func toggle() {
         isCapturing ? stop() : start()
@@ -135,10 +147,12 @@ final class AppModel: ObservableObject {
 
     private func generateSuggestions() {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard settings.hasLLM, !text.isEmpty else {
-            if !settings.hasLLM {
-                status = "Add an LLM API key in Settings to get suggestions."
-            }
+        guard settings.hasLLM else {
+            status = "Add an API key in Settings (Provider → Claude, paste sk-ant-… key)."
+            return
+        }
+        guard !text.isEmpty else {
+            status = "No transcript yet — start listening first."
             return
         }
         isSuggesting = true
@@ -148,7 +162,7 @@ final class AppModel: ObservableObject {
             do {
                 let result = try await client.suggestFollowUps(for: text, context: settings.context)
                 self.suggestions = result
-                self.status = "Suggestions updated"
+                self.status = result.isEmpty ? "No suggestions returned" : "Suggestions updated"
             } catch {
                 self.status = "Suggest error: \(error.localizedDescription)"
             }
