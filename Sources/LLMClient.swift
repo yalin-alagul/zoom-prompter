@@ -1,24 +1,26 @@
 import Foundation
 
-/// Thin OpenAI-compatible chat client (works with OpenAI, local servers like
-/// llama.cpp / Ollama / LM Studio, and any provider exposing /chat/completions).
+/// Chat client supporting OpenAI-compatible endpoints and Anthropic's Messages
+/// API (Claude). Local servers (LM Studio / Ollama / llama.cpp) work through the
+/// OpenAI-compatible path with no key.
 struct LLMClient {
     let baseURL: String
     let model: String
     let apiKey: String
+    let provider: String
 
     private struct Message: Codable {
         let role: String
         let content: String
     }
 
-    private struct Request: Codable {
+    private struct OpenAIRequest: Codable {
         let model: String
         let messages: [Message]
         let temperature: Double
     }
 
-    private struct Response: Codable {
+    private struct OpenAIResponse: Codable {
         struct Choice: Codable {
             struct Message: Codable {
                 let content: String?
@@ -26,6 +28,21 @@ struct LLMClient {
             let message: Message
         }
         let choices: [Choice]
+    }
+
+    private struct AnthropicRequest: Codable {
+        let model: String
+        let max_tokens: Int
+        let system: String
+        let messages: [Message]
+    }
+
+    private struct AnthropicResponse: Codable {
+        struct Content: Codable {
+            let type: String
+            let text: String
+        }
+        let content: [Content]
     }
 
     private static let systemPrompt = """
@@ -38,17 +55,23 @@ struct LLMClient {
 
     /// Returns a list of follow-up suggestions for the given transcript.
     func suggestFollowUps(for transcript: String) async throws -> [String] {
-        let endpoint = normalizedEndpoint()
+        if provider == "anthropic" {
+            return try await suggestAnthropic(for: transcript)
+        }
+        return try await suggestOpenAI(for: transcript)
+    }
+
+    private func suggestOpenAI(for transcript: String) async throws -> [String] {
+        let endpoint = openAIEndpoint()
         guard let url = URL(string: endpoint) else {
             throw LLMError.invalidURL(endpoint)
         }
 
-        let trimmed = String(transcript.suffix(6000))
-        let body = Request(
+        let body = OpenAIRequest(
             model: model,
             messages: [
                 Message(role: "system", content: Self.systemPrompt),
-                Message(role: "user", content: "Transcript:\n" + trimmed),
+                Message(role: "user", content: "Transcript:\n" + String(transcript.suffix(6000))),
             ],
             temperature: 0.4
         )
@@ -63,24 +86,70 @@ struct LLMClient {
         request.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            let message = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
-            throw LLMError.server(message)
-        }
+        try Self.validate(response: response, data: data)
 
-        let decoded = try JSONDecoder().decode(Response.self, from: data)
+        let decoded = try JSONDecoder().decode(OpenAIResponse.self, from: data)
         guard let content = decoded.choices.first?.message.content else {
             return []
         }
         return Self.parseLines(content)
     }
 
-    private func normalizedEndpoint() -> String {
+    private func suggestAnthropic(for transcript: String) async throws -> [String] {
+        let endpoint = anthropicEndpoint()
+        guard let url = URL(string: endpoint) else {
+            throw LLMError.invalidURL(endpoint)
+        }
+
+        let body = AnthropicRequest(
+            model: model,
+            max_tokens: 400,
+            system: Self.systemPrompt,
+            messages: [
+                Message(role: "user", content: "Transcript:\n" + String(transcript.suffix(6000))),
+            ]
+        )
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        request.httpBody = try JSONEncoder().encode(body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.validate(response: response, data: data)
+
+        let decoded = try JSONDecoder().decode(AnthropicResponse.self, from: data)
+        guard let text = decoded.content.first(where: { $0.type == "text" })?.text else {
+            return []
+        }
+        return Self.parseLines(text)
+    }
+
+    private func openAIEndpoint() -> String {
         var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         while base.hasSuffix("/") { base.removeLast() }
         if base.hasSuffix("/chat/completions") { return base }
         if base.hasSuffix("/v1") { return base + "/chat/completions" }
         return base + "/v1/chat/completions"
+    }
+
+    private func anthropicEndpoint() -> String {
+        var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        if base.hasSuffix("/v1/messages") { return base }
+        if base.hasSuffix("/v1") { return base + "/messages" }
+        return base + "/v1/messages"
+    }
+
+    private static func validate(response: URLResponse, data: Data) throws {
+        guard let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) else {
+            return
+        }
+        let message = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
+        throw LLMError.server(message)
     }
 
     private static func parseLines(_ content: String) -> [String] {

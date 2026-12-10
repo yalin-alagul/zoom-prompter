@@ -142,7 +142,8 @@ final class AppModel: ObservableObject {
             return
         }
         isSuggesting = true
-        let client = LLMClient(baseURL: settings.baseURL, model: settings.model, apiKey: settings.apiKey)
+        let client = LLMClient(baseURL: settings.baseURL, model: settings.model,
+                               apiKey: settings.apiKey, provider: settings.provider)
         Task {
             do {
                 let result = try await client.suggestFollowUps(for: text)

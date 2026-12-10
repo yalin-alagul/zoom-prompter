@@ -6,6 +6,7 @@ final class SettingsStore: ObservableObject {
     private enum Keys {
         static let baseURL = "baseURL"
         static let model = "model"
+        static let provider = "provider"
         static let autoSuggest = "autoSuggest"
         static let onDevice = "onDevice"
         static let apiKey = "llmApiKey"
@@ -17,6 +18,10 @@ final class SettingsStore: ObservableObject {
 
     @Published var model: String {
         didSet { UserDefaults.standard.set(model, forKey: Keys.model) }
+    }
+
+    @Published var provider: String {
+        didSet { UserDefaults.standard.set(provider, forKey: Keys.provider) }
     }
 
     @Published var autoSuggest: Bool {
@@ -41,12 +46,19 @@ final class SettingsStore: ObservableObject {
         let defaults = UserDefaults.standard
         baseURL = defaults.string(forKey: Keys.baseURL) ?? "https://api.openai.com/v1"
         model = defaults.string(forKey: Keys.model) ?? "gpt-4o-mini"
+        provider = defaults.string(forKey: Keys.provider) ?? "openai"
         autoSuggest = defaults.object(forKey: Keys.autoSuggest) as? Bool ?? true
         onDevice = defaults.object(forKey: Keys.onDevice) as? Bool ?? true
         apiKey = Keychain.get(Keys.apiKey) ?? ""
     }
 
     var hasLLM: Bool {
-        !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isLocalEndpoint
+    }
+
+    /// True when the base URL points at a local/self-hosted server (no key needed).
+    var isLocalEndpoint: Bool {
+        let host = URL(string: baseURL)?.host?.lowercased() ?? ""
+        return host == "localhost" || host == "127.0.0.1" || host.hasSuffix(".local")
     }
 }
