@@ -101,7 +101,7 @@ internal sealed class Panel : Form
             partial = "";
             RenderTranscript();
             ResetDraft();
-            if (audio != null) { audio.Cancel(); restart = true; }
+            if (audio != null && !audio.IsCancellationRequested) { restart = true; audio.Cancel(); }
         };
         copy.Click += (_, _) => { if (answer.TextLength > 0) Clipboard.SetText(answer.Text); };
         save.Click += (_, _) =>

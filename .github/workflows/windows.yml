@@ -1,6 +1,11 @@
 name: Windows package
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the Windows preview after tests pass
+        type: boolean
+        default: false
   push:
     paths:
       - 'Windows/**'
@@ -13,13 +18,38 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - run: ./scripts/package-windows.ps1
-      - uses: actions/upload-artifact@v4
+      - name: Test packaged speech recognition with the Vosk example recording
+        shell: pwsh
+        run: |
+          $env:ZOOM_PROMPTER_TEST_WAV = "$env:RUNNER_TEMP/test.wav"
+          curl.exe -fsSL --retry 3 https://raw.githubusercontent.com/alphacep/vosk-api/master/python/example/test.wav -o $env:ZOOM_PROMPTER_TEST_WAV
+          if ((Get-FileHash $env:ZOOM_PROMPTER_TEST_WAV).Hash -ne 'dcfea5712c43a43ba7ae8083afb39d36993e5a69c46e88b68aaa72b65cb615bb') { throw 'Test recording checksum mismatch' }
+          ./scripts/package-windows.ps1
+      - uses: actions/upload-artifact@v6
         with:
           name: ZoomPrompter-Windows
           path: build/ZoomPrompter-*.zip*
           if-no-files-found: error
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: package
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ZoomPrompter-Windows
+      - name: Verify and publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c *.sha256
+          unzip -tq *.zip
+          gh release create v0.2.0-windows *.zip *.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Zoom Prompter for Windows x64 · 0.2.0 Preview" \
+            --notes "Use Extract All, then open ZoomPrompter.exe from the extracted folder. Keep the model and DLLs together. This unsigned build includes .NET and offline English speech recognition. Select the Windows default speaker in Zoom. Deepgram and cloud AI require your own keys. Tested with recorded speech on Windows CI. Live Zoom and paid API calls have not been verified."

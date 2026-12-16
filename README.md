@@ -1,10 +1,44 @@
 # Zoom Prompter
 
-Zoom Prompter is a visible macOS menu-bar app for live interview transcription.
+Zoom Prompter is a visible macOS and Windows app for live interview transcription.
 It shows a running transcript and can draft answers for interviewees or suggest
 follow-up questions for interviewers.
 
-## What it does
+## Windows x64 preview
+
+Download the ZIP from the [Windows release](https://github.com/yalin-alagul/zoom-prompter/releases/tag/v0.2.0-windows).
+Use **Extract All** and run **ZoomPrompter.exe** from the extracted folder. Keep
+the other files and the model folder beside the executable. No separate .NET
+installation is needed. This preview is unsigned and Windows may warn on launch.
+
+- Choose the **Windows default playback device** as the Zoom speaker. **Start
+  listening** captures everything playing on that device, including other apps.
+  It does not record a separate microphone input. Stop and restart after changing devices.
+- Offline English transcription uses the bundled Vosk small US English model.
+  To stream audio to Deepgram instead, choose **Settings → Speech**, select
+  Nova-3 and enter your key. Stop and restart listening to apply changes.
+- In **Settings → Assistant**, select a provider, set the model and key, or use
+  a local OpenAI-compatible endpoint. Confirm model access and paid Fast mode
+  availability with your provider. Changing the endpoint clears its key.
+- Set background information under **Interview context**. Import documents
+  under **Library**. Files with matching names replace prior imports. **References**
+  shows the passages for the last draft separately from the answer.
+- Select **Interviewee → Answer** or **Interviewer → Suggest**. Use **Save**
+  to keep a draft. **Compact** summarizes finalized speech. **Clear chat**
+  resets the current conversation and leaves saved drafts and settings intact.
+- Closing or minimizing the panel keeps it in the notification area. Double-click
+  the tray icon to restore it. Right-click and choose **Quit** to exit.
+- Settings, indexed text and saved drafts live in
+  `%LOCALAPPDATA%\ZoomPrompter\settings.json`. API keys use Windows DPAPI
+  for the current user. Other saved text is plain text. Live transcripts are
+  held in memory. Obtain consent before capturing or sharing meeting content.
+
+To build on Windows x64 with the .NET 10 SDK and PowerShell 7, run
+`./scripts/package-windows.ps1`. The script publishes a self-contained app,
+verifies the model download, runs the packaged self-test and writes the ZIP and
+SHA-256 file under `build/`. The Windows source is in `Windows/`.
+
+## macOS features
 
 - Captures your **system audio** (the candidate's voice from Zoom) via ScreenCaptureKit.
 - Transcribes it **on-device** with Apple's `SFSpeechRecognizer` — the audio never

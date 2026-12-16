@@ -1,4 +1,5 @@
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using Vosk;
 
 namespace ZoomPrompter;
@@ -41,6 +42,19 @@ internal static class Program
         var bytes = new byte[3200];
         Check(Speech.ConvertAudio(buffer).Read(bytes, 0, bytes.Length) == bytes.Length);
         speech.AcceptWaveform(bytes, bytes.Length);
+        if (Environment.GetEnvironmentVariable("ZOOM_PROMPTER_TEST_WAV") is { } fixture)
+        {
+            using var wave = new WaveFileReader(fixture);
+            var stereo = new WdlResamplingSampleProvider(wave.ToSampleProvider().ToStereo(), 48000);
+            var converted = Speech.ConvertAudio(stereo.ToWaveProvider());
+            string words = "";
+            int count;
+            while ((count = converted.Read(bytes, 0, bytes.Length)) > 0)
+                if (speech.AcceptWaveform(bytes, count)) words += speech.Result();
+            words += speech.FinalResult();
+            if (!words.Contains("one zero zero zero one") || !words.Contains("three"))
+                throw new InvalidDataException("Unexpected speech recognition result: " + words);
+        }
         var passages = Library.Find([new("private.csv", "Line 12", "attendance increased"),
             new("other", "", "profits")], "What happened to attendance?", default);
         Check(passages.Count == 1);
