@@ -1,0 +1,13 @@
+Zoom Prompter for Windows
+
+Extract the entire folder before running ZoomPrompter.exe. Keep the DLLs and
+speech model beside it. The preview is unsigned.
+
+Vosk API and vosk-model-small-en-us-0.15 (Alpha Cephei), Apache License 2.0
+https://alphacephei.com/vosk/models
+PdfPig (UglyToad and contributors), Apache License 2.0
+https://github.com/UglyToad/PdfPig
+NAudio (Mark Heath and contributors), MIT
+https://github.com/naudio/NAudio
+.NET (Microsoft and contributors), MIT
+https://github.com/dotnet/runtime
